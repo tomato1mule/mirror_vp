@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="54" font-family="Arial, Liberation Sans, Nimbus Sans, sans-serif" text-anchor="middle">
+  <title>Diamond Challenge — View all episodes</title>
+  <style>
+    .title { fill: #1f2328; font-size: 16px; font-weight: bold; }
+    .link { fill: #0969da; font-size: 15px; }
+    @media (prefers-color-scheme: dark) {
+      .title { fill: #f0f6fc; }
+      .link { fill: #4493f8; }
+    }
+    @media (max-width: 190px) {
+      .title, .link { font-size: 13px; }
+    }
+  </style>
+  <text class="title" x="50%" y="21">Diamond Challenge</text>
+  <text class="link" x="50%" y="43">View all episodes →</text>
+</svg>

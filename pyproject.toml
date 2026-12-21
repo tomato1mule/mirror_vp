@@ -1,0 +1,215 @@
+[project]
+name = "mirror-vp"
+version = "0.1.0"
+description = "Video planner: block-sparse FlexAttention with statically compiled mask functions, mixture-of-transformers attention merged by log-sum-exp, and fixed-budget static-shape training and inference."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "LICENSES/*"]
+authors = [{ name = "Hyunwoo Ryu" }]
+requires-python = ">=3.14"
+dependencies = [
+    "einops>=0.8.2",
+    "numpy",
+    "safetensors",
+]
+
+[project.optional-dependencies]
+# Prompt tokenizer and schema of the Cosmos3 text tower (`mirror_vp.adapters.cosmos3`).
+cosmos3 = [
+    "transformers>=4.49.0",
+    "pydantic>=2",
+]
+# The Minecraft training scripts under `scripts/` (not part of the package): video decoding
+# and encoding, the cursor sprite, and the logging backend of the training scripts.
+minecraft = [
+    "av>=14",
+    "pillow",
+    "wandb",
+]
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"mirror_vp" = "src"}
+packages = [
+    "mirror_vp",
+    "mirror_vp.adapters",
+    "mirror_vp.adapters.cosmos3",
+    "mirror_vp.adapters.wan",
+    "mirror_vp.core",
+    "mirror_vp.core.attention",
+    "mirror_vp.core.attention.flex",
+    "mirror_vp.core.attention.qkv",
+    "mirror_vp.core.diffusion",
+    "mirror_vp.core.mlp",
+    "mirror_vp.core.norm",
+    "mirror_vp.planner",
+    "mirror_vp.planner.inference",
+    "mirror_vp.planner.trainer",
+]
+
+# The accelerator stack is a per-vendor dependency GROUP, not a project dependency: a machine has
+# one GPU vendor, so exactly one group is installed per checkout. A bare `uv sync` installs the
+# NVIDIA stack; an AMD machine syncs with
+#     uv sync --no-group cuda --group rocm
+[dependency-groups]
+dev = ["jupyter", "pytest>=7.0.0", "ruff>=0.1.0"]
+cuda = [
+    # FA4's differentiable log-sum-exp is required by merged attention.
+    "torch==2.14.0+cu130",
+    "triton==3.8.0; sys_platform == 'linux'",
+    "torchvision==0.29.0+cu130",
+    # torchao float8 training/inference (Float8Linear, dynamic scaling). fp8 GEMM needs sm89+
+    # (Ada/Hopper) — H200 yes, A6000 no. Pure add-on: does NOT bump torch.
+    "torchao==0.18.0+cu130",
+    # FlashAttention-4 (cute-dsl) — enables FlexAttention kernel_options={"BACKEND": "FLASH"} on
+    # Hopper/Blackwell. Prerelease-only on PyPI (stable 0.0.1 is a yanked placeholder). Pulls the
+    # CuteDSL runtime (nvidia-cutlass-dsl) + quack-kernels transitively. Does NOT bump torch.
+    # b5 is where FA4 gained the `dlse=` backward argument that pytorch/pytorch#189784 threads
+    # into; b25 is the pinned prerelease build verified with merged FlexAttention. The `b` in the
+    # specifier is what opens uv's prerelease channel — bare `flash-attn-4` is refused.
+    "flash-attn-4==4.0.0b25",
+]
+rocm = [
+    "torch==2.14.0+rocm7.14",
+    "torchvision==0.29.0+rocm7.14",
+    "triton-rocm==3.8.0; sys_platform == 'linux'",
+    "rocm==7.14.1",
+    # Explicit SDK routing avoids the incompatible placeholder packages on PyPI.
+    "rocm-sdk-core==7.14.1",
+    "rocm-sdk-device-gfx1010==7.14.1",
+    "rocm-sdk-device-gfx1011==7.14.1",
+    "rocm-sdk-device-gfx1012==7.14.1",
+    "rocm-sdk-device-gfx1030==7.14.1",
+    "rocm-sdk-device-gfx1031==7.14.1",
+    "rocm-sdk-device-gfx1032==7.14.1",
+    "rocm-sdk-device-gfx1033==7.14.1",
+    "rocm-sdk-device-gfx1034==7.14.1",
+    "rocm-sdk-device-gfx1035==7.14.1",
+    "rocm-sdk-device-gfx1036==7.14.1",
+    "rocm-sdk-device-gfx1100==7.14.1",
+    "rocm-sdk-device-gfx1101==7.14.1",
+    "rocm-sdk-device-gfx1102==7.14.1",
+    "rocm-sdk-device-gfx1103==7.14.1",
+    "rocm-sdk-device-gfx1150==7.14.1",
+    "rocm-sdk-device-gfx1151==7.14.1",
+    "rocm-sdk-device-gfx1152==7.14.1",
+    "rocm-sdk-device-gfx1153==7.14.1",
+    "rocm-sdk-device-gfx1200==7.14.1",
+    "rocm-sdk-device-gfx1201==7.14.1",
+    "rocm-sdk-device-gfx1250==7.14.1",
+    "rocm-sdk-device-gfx908==7.14.1",
+    "rocm-sdk-device-gfx90a==7.14.1",
+    "rocm-sdk-device-gfx942==7.14.1",
+    "rocm-sdk-device-gfx950==7.14.1",
+    "rocm-sdk-libraries==7.14.1",
+    # The ROCm-built torchao wheel uses the ROCm 7 ABI; PyPI's wheel is CUDA-built.
+    "torchao==0.18.0+rocm7.2",
+]
+
+[tool.uv]
+default-groups = ["dev", "cuda"]
+conflicts = [[{ group = "cuda" }, { group = "rocm" }]]
+# FlashAttention-4 is pinned to a prerelease; torch itself uses stable releases.
+prerelease = "allow"
+# The rocm wheels exist only for linux; without this restriction the universal lock tries (and
+# fails) to resolve them for every other platform.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+# Explicit framework indexes: each serves ONLY the packages routed to it in
+# [tool.uv.sources] below. The vendor indexes carry stale copies of ordinary PyPI packages
+# (einops 0.8.1) that would otherwise shadow PyPI under uv's first-index-wins rule.
+[[tool.uv.index]]
+name = "amd-sdk"
+url = "https://repo.amd.com/rocm/whl-multi-arch"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-rocm714"
+url = "https://download.pytorch.org/whl/rocm7.14"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-rocm72"
+url = "https://download.pytorch.org/whl/rocm7.2"
+explicit = true
+
+[tool.uv.sources]
+rocm-sdk-core = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1010 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1011 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1012 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1030 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1031 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1032 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1033 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1034 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1035 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1036 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1100 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1101 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1102 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1103 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1150 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1151 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1152 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1153 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1200 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1201 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx1250 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx908 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx90a = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx942 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-device-gfx950 = [{ index = "amd-sdk", group = "rocm" }]
+rocm-sdk-libraries = [{ index = "amd-sdk", group = "rocm" }]
+rocm = [{ index = "pytorch-rocm714", group = "rocm" }]
+torch = [
+    { index = "pytorch-cu130", group = "cuda" },
+    { index = "pytorch-rocm714", group = "rocm" },
+]
+torchvision = [
+    { index = "pytorch-cu130", group = "cuda" },
+    { index = "pytorch-rocm714", group = "rocm" },
+]
+torchao = [
+    { index = "pytorch-cu130", group = "cuda" },
+    { index = "pytorch-rocm72", group = "rocm" },
+]
+triton = [
+    { index = "pytorch-cu130", group = "cuda" },
+]
+triton-rocm = [
+    { index = "pytorch-rocm714", group = "rocm" },
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+norecursedirs = ["_*", ".*", "ext"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["ext"]
+
+[tool.ruff.lint]
+ignore = [
+    "E501",  # line too long
+    "E701",  # multiple statements on one line (colon)
+    "E702",  # multiple statements on one line (semicolon)
+    "E731",  # lambda assignment
+    "E741",  # ambiguous variable name (e.g. l, I, O — common in math/ML code)
+    "E402",  # module-level import not at top of file
+    "F401",  # imported but unused (common in __init__.py)
+    "F403",  # `from module import *` used
+    "F405",  # may be undefined, or defined from star imports
+    "F811",  # redefinition of unused name
+    "F841",  # local variable assigned but never used
+    "W605",  # invalid escape sequence
+]

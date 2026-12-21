@@ -1,0 +1,30 @@
+[project]
+name = "mirror-vp-caption-gen"
+version = "0.1.0"
+description = "Offline three-stage caption generation for the VPT corpus with a VLM served by vLLM"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Hyunwoo Ryu" }]
+# vLLM 0.21.0's cu130 wheels are built for CPython 3.12.
+requires-python = ">=3.12,<3.13"
+# The scripts' direct imports. All but vllm also arrive with vllm today; they are declared because
+# the scripts import them, so a vllm release that drops one fails the install instead of a run.
+dependencies = [
+    # Install with `--torch-backend=<cuXYZ>` matching the driver (install.sh does).
+    "vllm==0.21.0",
+    "av",  # sequential mp4 decode
+    "numpy",
+    "opencv-python-headless",  # the area-filtered resize of the 4 fps lattice
+    "jsonschema",  # validation of every model output and every record (schema.py)
+]
+
+# Not dependencies here: `transformers-cosmos3` and `vllm-cosmos3` are path installs out of the
+# cosmos-framework submodule (`ext/cosmos-framework` at the repository root), and `vllm-cosmos3`
+# must go in with --no-deps because a full resolution fights vLLM's own pins. install.sh performs
+# both, in that order.
+
+# The repository's ruff settings, but for the Python this environment runs: a formatter targeting a
+# newer Python rewrites syntax (e.g. unparenthesized `except A, B:`) that 3.12 cannot parse.
+[tool.ruff]
+extend = "../../pyproject.toml"
+target-version = "py312"

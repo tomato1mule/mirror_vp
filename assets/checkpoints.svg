@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="34" viewBox="0 0 132 34">
+  <title>Checkpoints</title>
+  <rect x=".5" y=".5" width="131" height="33" rx="16.5" fill="#24272d" stroke="#525760"/>
+  <g fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m22 9.5 8 4-8 4-8-4Z"/>
+    <path d="m14 17 8 4 8-4m-16 3.5 8 4 8-4"/>
+  </g>
+  <text x="77" y="21.6" fill="#fff" font-family="Arial, Liberation Sans, Nimbus Sans, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Checkpoints</text>
+</svg>

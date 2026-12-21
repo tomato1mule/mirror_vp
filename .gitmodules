@@ -1,0 +1,3 @@
+[submodule "ext/cosmos-framework"]
+	path = ext/cosmos-framework
+	url = https://github.com/NVIDIA/cosmos-framework.git

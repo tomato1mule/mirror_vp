@@ -12,7 +12,7 @@ MIT CSAIL &nbsp; · &nbsp; <sup>∗</sup>Equal contribution
 [![Checkpoints](assets/checkpoints.svg)](https://huggingface.co/datasets/hwryu/Mirror_Minecraft_VP/tree/main/v1/vp)&ensp;
 [![Episodes](assets/episodes.svg)](https://gaugefix.ing/mirror/)
 
-<a href="https://gaugefix.ing/assets/mirror-diamond.mp4"><img src="assets/mirror-diamond.webp" width="49%" alt="Mirror crafts an iron pickaxe and mines a diamond, with its video plan at bottom right. Play the original video."></a>
+<a href="https://gaugefix.ing/mirror/#offline/97@1103.25"><img src="assets/mirror-diamond.webp" width="49%" alt="Mirror crafts an iron pickaxe and mines a diamond, with its video plan at bottom right. Watch Offline Episode 97 from 18:23.25."></a>
 <a href="https://gaugefix.ing/mirror/basalt/#waterfall/self_improving/6"><img src="assets/mirror-waterfall.webp" width="49%" alt="Mirror builds a waterfall on a snowy cliff, with its video plan at bottom right. Watch the full episode in World 06."></a><br>
 <a href="https://gaugefix.ing/mirror/"><img src="assets/diamond-challenge.svg" width="49%" alt="Diamond Challenge — View all episodes →"></a>
 <a href="https://gaugefix.ing/mirror/basalt/#waterfall/self_improving"><img src="assets/basalt-challenge.svg" width="49%" alt="BASALT Challenge — View all episodes →"></a>

@@ -800,7 +800,7 @@ def parse_args() -> argparse.Namespace:
     run = p.add_argument_group("run")
     run.add_argument("--global-batch", type=int, default=32, help="clips per step over all ranks (default: 32)")
     run.add_argument("--lr", type=float, default=2.7e-5, help="learning rate after warm-up (default: 2.7e-5)")
-    run.add_argument("--grad-clip", type=float, default=3.0, help="generator gradient norm limit (default: 3.0)")
+    run.add_argument("--grad-clip", type=float, default=1.0, help="generator gradient norm limit (default: 1.0)")
     run.add_argument("--warmup-steps", type=int, default=3_000, help="linear warm-up from step 0 (default: 3,000)")
     run.add_argument(
         "--cosine-decay",

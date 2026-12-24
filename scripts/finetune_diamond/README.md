@@ -36,7 +36,10 @@ Each stage initializes from the live weights (`--init-weights`) of its parent an
 weights for deployment:
 1. **VPT pretraining** ([220,000 steps in the paper run](../vpt_pretrain/README.md#paper-run)) -> live weights.
 2. **GUI adaptation** (`train_gui_adapt.py`, 30,000 steps, batch 16, lr 2e-5, shift 3, EMA 0.9995, FP8) -> live weights.
-3. **Subgoal finetuning** (`train.py`, `--preset batch16` to step 12,000 at lr 2e-5, then resumed on the same `--job-dir` with `--preset batch32` to step 40,000 at lr 3e-5) -> deployed EMA checkpoint (`diamond_step40000.pt`).
+3. **Subgoal finetuning** (`train.py`, 40,000 steps, batch 32, lr 3e-5, shift 3, EMA 0.9995, FP8) -> EMA weights for deployment.
+
+The released planner (`diamond_step40000.pt`) raised the subgoal batch from 16 to 32 partway through,
+as the paper describes. This recipe uses batch 32 from the start and trains on about as many clips.
 
 ## Data
 
@@ -108,11 +111,11 @@ trunk are 0, so it keeps the weights it was loaded with and its readout stops ma
 at weight 1.0 from their first step (`--likelihood-start-step 0 --likelihood-warmup-steps 0`); FP8
 linears (torchao tensorwise: NVIDIA sm89 and later, AMD MI300-class; `--no-fp8` elsewhere).
 
-| | GUI adaptation (`--preset gui_adapt`) | subgoal finetune (`--preset batch16`, then `batch32`) |
+| | GUI adaptation (`--preset gui_adapt`) | subgoal finetune (`--preset subgoal`) |
 |---|---|---|
 | start | the pretrained planner (`--init-weights`) | the GUI-adapted planner (`--init-weights`) |
-| steps | 30,000 | 12,000 at batch 16, then to 40,000 at batch 32 |
-| global batch, lr | 16, 2e-5 (1,000 warm-up steps) | 16, 2e-5 (1,000 warm-up steps); 32, 3e-5 |
+| steps | 30,000 | 40,000 |
+| global batch, lr | 16, 2e-5 (1,000 warm-up steps) | 32, 3e-5 (1,000 warm-up steps) |
 | clips | a version arm (`data.VERSION_ARMS`), a video uniformly in it, a start uniformly over the video | a subgoal by the manifest's probabilities, a recording with a legal start for it, a legal start |
 | windows | 1-20 latent frames, shuffled and rotated (`windows.sample_windows`) | 2-10 latent frames (0.4-2 s), shuffled (`windows.sample_subgoal_windows`) |
 | captions | the pretraining regime: history, task and resume gates 0.5; window time 0.5; three semantic slots (empty 0.7; fact / control / task 0.5 / 0.4 / 0.1); a 10 % clip-level arm | no global block, no clock, no clip arm; a conditional window touching a task interval (core) ignores approach supports, keeps the highest gathering tier among touched cores, and draws one subgoal by its frames in the window; touching only approach supports, it applies the same tier rule and keeps the caption with probability 0.9 exp(-d / tau); otherwise the ordinary three-slot caption |
@@ -136,9 +139,7 @@ export BASALT_ROOT=...                  # the BASALT demonstrations, <root>/<tas
 scripts/finetune_diamond/train.sh train_gui_adapt --job-dir <gui job> --init-weights <pretrained>/live.pt \
     --likelihood-start-step 0 --likelihood-warmup-steps 0 --final-export live
 scripts/finetune_diamond/train.sh train --job-dir <subgoal job> --init-weights <gui job>/live.pt \
-    --preset batch16 --max-steps 12000 --likelihood-start-step 0 --likelihood-warmup-steps 0
-scripts/finetune_diamond/train.sh train --job-dir <subgoal job> --init-weights <gui job>/live.pt \
-    --preset batch32 --max-steps 40000 --likelihood-start-step 0 --likelihood-warmup-steps 0
+    --likelihood-start-step 0 --likelihood-warmup-steps 0
 ```
 
 The first argument of `train.sh` names the script. It is one torchrun agent per node, one process
@@ -151,8 +152,7 @@ cluster's and stay with the caller.
 
 A relaunch on the same `--job-dir` resumes exactly: weights, optimizer, EMA, step, every random
 stream and the data order (the loader's per-worker generator states). The world size and the
-`--num-workers` of a resumed run must be those it was saved with; the batch-32 phase therefore runs
-two slots per GPU on the world that ran the batch-16 phase with one. A resumed run still names its
+`--num-workers` of a resumed run must be those it was saved with. A resumed run still names its
 `--init-weights` (the trainer loads the job directory's checkpoint over them). A new job directory
 draws a new data order (the job directory's name is part of every seed), and so does a data stream
 that begins at another step (the step a stream began at is part of the loader's seed).
@@ -164,9 +164,6 @@ values that differ before any state is read. What a relaunch changes on purpose 
 `--resume-change trainer.optimizer.lr application.preset ...` (the names the refusal prints;
 a name covers everything below it). The job directory's `manifest.json` keeps one entry per launch
 with its configuration, its command line, the source revision, and the changes it declared.
-The batch-32 phase is such a change: `--preset batch32` on the batch-16 job directory declares the
-preset, the batch size and the learning rate itself (`PRESET_RESUME_CHANGES` in `train.py`), and
-going back to `batch16` afterwards is refused.
 
 `train.sh` does not requeue itself. Past a wall-time limit, resubmit the same command (a scheduler's
 requeue does exactly that): the relaunch resumes from the last checkpoint.
@@ -176,7 +173,7 @@ A smoke run on one GPU, without FP8, from a small flat checkpoint (for example t
 
 ```bash
 torchrun --standalone --nproc_per_node=1 -m scripts.finetune_diamond.train --job-dir <dir> \
-    --init-weights <small>/live.pt --preset batch16 --no-fp8 --global-batch 1 --max-steps 3 \
+    --init-weights <small>/live.pt --no-fp8 --global-batch 1 --max-steps 3 \
     --log-every 1 --checkpoint-every 3 --val-every 2 --val-clips-per-arm 1 --xpred-every 1000 \
     --gen-every 1000 --extra-xpred-steps 2 --extra-gen-steps 2 --gen-steps 4 --wandb-mode disabled
 ```

@@ -10,16 +10,14 @@ fi
 start=$1
 job_dir=$2
 shift 2
-clip=3.0
 transition=()
 case "$start" in
     0)
-        end=30000 batch=8 lr=1.5e-5 clip=1.0
+        end=30000 batch=8 lr=1.5e-5
         ;;
     30000)
         end=80000 batch=16 lr=2e-5
-        transition=(--allow-world-size-change --resume-change trainer.global_batch
-                    trainer.optimizer.lr trainer.optimizer.grad_clip)
+        transition=(--allow-world-size-change --resume-change trainer.global_batch trainer.optimizer.lr)
         ;;
     80000)
         end=215000 batch=32 lr=2.7e-5
@@ -51,7 +49,7 @@ if (( step > start )); then
 fi
 
 exec scripts/vpt_pretrain/train.sh --job-dir "$job_dir" \
-    --max-steps "$end" --global-batch "$batch" --lr "$lr" --grad-clip "$clip" --warmup-steps 1000 \
+    --max-steps "$end" --global-batch "$batch" --lr "$lr" --warmup-steps 1000 \
     --no-sample-posterior --no-full-precision-checkpoints \
     --likelihood-start-step 195000 --likelihood-warmup-steps 1000 \
     "${transition[@]}" "$@"

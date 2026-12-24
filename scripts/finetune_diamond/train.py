@@ -69,25 +69,17 @@ class Preset:
     fp8: bool
 
 
-# The two phases of the paper's subgoal finetune, as `README.md` records them: `batch16` up to step
-# 12,000, then `batch32` resumed on the same job directory up to step 40,000.
-_SUBGOAL = dict(
-    warmup_steps=1000,
-    ema_decay=0.9995,
-    weight_decay=0.01,
-    grad_clip=3.0,
-    train_shift=3.0,
-    fp8=True,
-)
 PRESETS = {
-    "batch16": Preset(global_batch=16, lr=2e-5, **_SUBGOAL),
-    "batch32": Preset(global_batch=32, lr=3e-5, **_SUBGOAL),
-}
-# What a phase changes ON PURPOSE when it resumes the job directory of the phase before it. The
-# trainer refuses a relaunch that differs from the launch it resumes in anything else.
-PRESET_RESUME_CHANGES = {
-    "batch16": (),
-    "batch32": ("application.preset", "trainer.global_batch", "trainer.optimizer.lr"),
+    "subgoal": Preset(
+        global_batch=32,
+        lr=3e-5,
+        warmup_steps=1000,
+        ema_decay=0.9995,
+        weight_decay=0.01,
+        grad_clip=3.0,
+        train_shift=3.0,
+        fp8=True,
+    ),
 }
 
 
@@ -654,7 +646,7 @@ def main() -> None:
             allow_world_size_change=args.allow_world_size_change,
             application=application,
             provenance=launch_provenance(args) if is_main else None,
-            resume_changes=(*PRESET_RESUME_CHANGES[args.preset], *args.resume_change),
+            resume_changes=args.resume_change,
         )
         # A scheduler's requeue continues a run. One that finds no checkpoint would start the run over
         # under the same name with nobody watching: refuse, and leave the fresh start to a person.
@@ -930,11 +922,11 @@ def parse_args() -> argparse.Namespace:
         help="the GUI-adapted planner's flat checkpoint to start from (weights only; it states its depth)",
     )
     run = p.add_argument_group("run")
-    run.add_argument("--preset", choices=sorted(PRESETS), required=True, help="batch16 to step 12,000, then batch32")
+    run.add_argument("--preset", choices=sorted(PRESETS), default="subgoal")
     run.add_argument(
         "--global-batch", type=int, default=None, help="clips per step over all ranks (default: the preset's)"
     )
-    run.add_argument("--max-steps", type=int, required=True, help="12000 for batch16, 40000 for batch32")
+    run.add_argument("--max-steps", type=int, default=40_000)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument(
         "--resume-change",

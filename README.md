@@ -27,6 +27,8 @@ MIT CSAIL &nbsp; · &nbsp; <sup>∗</sup>Equal contribution
   Train on videos of varying lengths and resolutions with block-sparse FlexAttention, FSDP2, and optional FP8 on NVIDIA (CUDA) and AMD (ROCm) GPUs.
 - **[Streaming Video Planning & Likelihood Estimation](src/planner/inference/)**<br>
   Rolling KV-cache inference (`reset` / `observe` / `plan` / `decode`), batched planning, and diffusion likelihood estimation. Both branches of classifier-free guidance (CFG) can run in a single forward pass.
+- **[Flexible Block-Sparse Attention & MoT](src/core/attention/)**<br>
+  Write attention masks as Python functions of array coordinates, such as `(t, h, w)`, and compile them with FlexAttention. New batch contents need no recompilation, and mixture-of-transformers (MoT) sources such as video, text, and KV cache merge exactly via log-sum-exp ([guide](guides/flex_attention.md)).
 - **[Data Curation (Minecraft)](scripts/)**<br>
   For pretraining, generate [timestamped captions and instructions](scripts/vpt_caption_gen/) for VPT videos.<br>
   For MineRL Diamond, use inventory changes and game statistics in VPT logs to [identify subgoal events](scripts/finetune_diamond/README.md#the-curation-offline-cpu) and select training clips for 16 subgoals, from chopping wood to mining diamonds.

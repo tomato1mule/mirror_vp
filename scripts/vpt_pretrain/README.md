@@ -118,7 +118,7 @@ the FP8 / activation-checkpointing / compile state, the world size and the slots
 | budget per sample | 160 clean + 320 target latent frames of 60 tokens, 6,144 text tokens |
 | global batch | 32 clips across all ranks (`--global-batch`), one per GPU on 32 GPUs |
 | learning rate | linear warm-up for 3,000 steps (`--warmup-steps`), then constant 2.7e-5 (`--lr`) through step 150,000 |
-| optimizer | AdamW, betas (0.9, 0.95), eps 1e-8, weight decay 0.01, generator gradient clipped at 3.0 (`--grad-clip`) |
+| optimizer | AdamW, betas (0.9, 0.95), eps 1e-8, weight decay 0.01, generator gradient clipped at 1.0 (`--grad-clip`) |
 | diffusion time | logit-normal at shift 2 with probability 0.9, else uniform |
 | VAE latents | one sample of the posterior per clip (`--no-sample-posterior` uses the mean) |
 | EMA | 0.9999; the final export is the EMA |
@@ -144,12 +144,12 @@ that run with the current code. Use the [data setup above](#data) and set `PAPER
 job directory. Launch each row separately in order, keeping the same directory. After an
 interruption repeat the current row. The first argument names the interval by its starting step.
 
-| Command | Stop step | Global batch | Learning rate | Gradient clip |
-| --- | ---: | ---: | ---: | ---: |
-| `scripts/vpt_pretrain/train_paper.sh 0 "$PAPER_DIR"` | 30,000 | 8 | 1.5e-5 | 1.0 |
-| `scripts/vpt_pretrain/train_paper.sh 30000 "$PAPER_DIR"` | 80,000 | 16 | 2e-5 | 3.0 |
-| `scripts/vpt_pretrain/train_paper.sh 80000 "$PAPER_DIR"` | 215,000 | 32 | 2.7e-5 | 3.0 |
-| `scripts/vpt_pretrain/train_paper.sh 215000 "$PAPER_DIR"` | 220,000 | 32 | 5e-6 | 3.0 |
+| Command | Stop step | Global batch | Learning rate |
+| --- | ---: | ---: | ---: |
+| `scripts/vpt_pretrain/train_paper.sh 0 "$PAPER_DIR"` | 30,000 | 8 | 1.5e-5 |
+| `scripts/vpt_pretrain/train_paper.sh 30000 "$PAPER_DIR"` | 80,000 | 16 | 2e-5 |
+| `scripts/vpt_pretrain/train_paper.sh 80000 "$PAPER_DIR"` | 215,000 | 32 | 2.7e-5 |
+| `scripts/vpt_pretrain/train_paper.sh 215000 "$PAPER_DIR"` | 220,000 | 32 | 5e-6 |
 
 The LR warms up linearly over the first 1,000 updates and stays constant within each interval
 after that. The launcher uses posterior means, FP8 linears and BF16 trunk checkpoint storage.
